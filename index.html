@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1020" />
+
+    <title>Lunar Lander DX</title>
+
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <!-- Bakgrundslager (parallax fylls via JS) -->
+    <div id="parallax-bg"></div>
+
+    <!-- Huvudcanvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div class="hud-row">
+            <span>SCORE</span>
+            <span id="score">0</span>
+        </div>
+
+        <div class="hud-row">
+            <span>FUEL</span>
+            <div id="fuel-bar"><div id="fuel-fill"></div></div>
+        </div>
+
+        <div class="hud-row">
+            <span>VERT</span>
+            <span id="velY">0</span>
+        </div>
+
+        <div class="hud-row">
+            <span>HOR</span>
+            <span id="velX">0</span>
+        </div>
+
+        <div class="hud-row">
+            <span>HEIGHT</span>
+            <span id="height">0</span>
+        </div>
+    </div>
+
+    <!-- Meny overlay -->
+    <div id="menu" class="overlay visible">
+        <h1>LUNAR LANDER DX</h1>
+
+        <button id="btnStart">START</button>
+        <button id="btnHighscore">HIGHSCORE</button>
+        <button id="btnSettings">INSTÄLLNINGAR</button>
+
+        <p class="hint">
+            A/D = sidomotorer • S = huvudmotor • Mobil = touchzoner
+        </p>
+    </div>
+
+    <!-- Game Over -->
+    <div id="gameover" class="overlay hidden">
+        <h2>CRASH</h2>
+        <p id="finalScore">0</p>
+        <button id="btnRestart">SPELA IGEN</button>
+    </div>
+
+    <!-- Highscore -->
+    <div id="highscore" class="overlay hidden">
+        <h2>HIGHSCORE</h2>
+        <div id="highscoreList"></div>
+        <button class="close">STÄNG</button>
+    </div>
+
+    <!-- Settings -->
+    <div id="settings" class="overlay hidden">
+        <h2>INSTÄLLNINGAR</h2>
+
+        <label>
+            Ljud
+            <input type="checkbox" id="soundToggle" checked />
+        </label>
+
+        <label>
+            Svårighet
+            <select id="difficulty">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Hard</option>
+            </select>
+        </label>
+
+        <button class="close">STÄNG</button>
+    </div>
+
+    <!-- Touch overlay -->
+    <div id="touchLayer">
+        <div id="touch-left"></div>
+        <div id="touch-thrust"></div>
+        <div id="touch-right"></div>
+    </div>
+
+    <!-- Script (ES modules) -->
+    <script type="module" src="app.js"></script>
+
+    <!-- LOADING SCREEN -->
+    <div id="loading" class="overlay hidden">
+        <h2>LOADING</h2>
+        <div class="loader"></div>
+        <p id="loadingText">Initializing physics engine...</p>
+    </div>
+
+    <!-- PAUSE MENU -->
+    <div id="pause" class="overlay hidden">
+        <h2>PAUSED</h2>
+
+        <button id="btnResume">FORTSÄTT</button>
+        <button id="btnRestartFromPause">STARTA OM</button>
+        <button id="btnQuit">TILL MENY</button>
+    </div>
+
+    <!-- DEBUG OVERLAY (toggle via key, hidden by default) -->
+    <div id="debug" class="hidden">
+        <h3>DEBUG MODE</h3>
+
+        <div>FPS: <span id="dbgFps">0</span></div>
+        <div>POS X: <span id="dbgX">0</span></div>
+        <div>POS Y: <span id="dbgY">0</span></div>
+        <div>VEL X: <span id="dbgVx">0</span></div>
+        <div>VEL Y: <span id="dbgVy">0</span></div>
+        <div>ANGLE: <span id="dbgAngle">0</span></div>
+        <div>FUEL: <span id="dbgFuel">0</span></div>
+        <div>STATE: <span id="dbgState">menu</span></div>
+    </div>
+
+    <!-- AUDIO CONTROLS (hidden system toggle UI, used by settings) -->
+    <div id="audioControls" class="hidden">
+        <audio id="sndThrust" preload="auto"></audio>
+        <audio id="sndExplosion" preload="auto"></audio>
+        <audio id="sndLand" preload="auto"></audio>
+        <audio id="sndAmbient" preload="auto" loop></audio>
+    </div>
+
+    <!-- SMALL BOOTSTRAP SCRIPT (inline init hook, minimal only) -->
+    <script>
+        // Minimal bootstrap to register service worker (PWA)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .catch(err => console.warn('SW failed', err));
+            });
+        }
+    </script>
+    <!-- INPUT HINT (optional accessibility overlay) -->
+    <noscript>
+        <div style="color:white; background:black; padding:20px;">
+            JavaScript krävs för att köra Lunar Lander DX.
+        </div>
+    </noscript>
+
+    <!-- KEYBOARD HINT (used by UI / tutorial later) -->
+    <div id="keyHint" class="hidden">
+        <p>A = vänster sidomotor</p>
+        <p>D = höger sidomotor</p>
+        <p>S = huvudmotor</p>
+    </div>
+
+    <!-- TOUCH STATE DEBUG (optional future dev tool) -->
+    <div id="touchDebug" class="hidden">
+        <span id="touchState">none</span>
+    </div>
+
+    <!-- GAME INIT HOOK -->
+    <script type="module">
+        import { initGame } from './app.js';
+
+        // Expose global hook for debugging / future extensions
+        window.__LUNAR_LANDER__ = {
+            version: "1.0.0",
+            state: "boot"
+        };
+
+        // Start game after DOM is ready
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                window.__LUNAR_LANDER__.state = "initializing";
+                await initGame();
+                window.__LUNAR_LANDER__.state = "running";
+            } catch (err) {
+                console.error("Game failed to start:", err);
+                window.__LUNAR_LANDER__.state = "error";
+            }
+        });
+    </script>
+
+</body>
+</html>
